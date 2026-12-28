@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DU8-SKY130 — Visor 3D de Silicio (SKY130A 130 nm)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0f17;
+      color: #e6edf3;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    #canvas-wrap { position: fixed; inset: 0; }
+    #panel {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      width: 280px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
+      background: rgba(15, 22, 34, 0.90);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(110, 150, 210, 0.28);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+      z-index: 10;
+    }
+    h1 { font-size: 16px; font-weight: 700; color: #58a6ff; margin-bottom: 4px; }
+    .sub { font-size: 11px; color: #9fb0c6; margin-bottom: 12px; line-height: 1.4; }
+    .section { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); }
+    .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #8b9bb4; margin-bottom: 8px; }
+    .row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 12px; }
+    input[type="range"] { width: 100%; accent-color: #58a6ff; cursor: pointer; }
+    .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    button {
+      background: #1d2a3f;
+      color: #dbe7f5;
+      border: 1px solid rgba(88, 166, 255, 0.3);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    button:hover { background: #294063; }
+    .layer-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1px solid rgba(255,255,255,0.25);
+      flex-shrink: 0;
+    }
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(11, 15, 23, 0.92);
+      font-size: 16px;
+      color: #7cc0ff;
+      z-index: 20;
+    }
+    #hint {
+      position: fixed;
+      bottom: 12px;
+      right: 16px;
+      font-size: 11px;
+      color: #8b9bb4;
+      background: rgba(15, 22, 34, 0.78);
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.168.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loading">Cargando geometría real SKY130A de DU8_top_3d.glb…</div>
+  <div id="canvas-wrap"></div>
+
+  <div id="panel">
+    <h1>DU8-SKY130 v1 — 3D</h1>
+    <div class="sub">
+      MCU 8-bit propio · SKY130A 130 nm<br/>
+      Die: 302.9 × 313.6 µm · 4,712 celdas<br/>
+      0 DRC · 0 LVS · 0 Antenas · 1 MHz STA OK
+    </div>
+
+    <div class="section">
+      <div class="section-title">Escala Vertical Z (Explosión de Capas)</div>
+      <div class="row">
+        <span>Factor Z</span>
+        <strong id="z-val">6.0×</strong>
+      </div>
+      <input id="z-slider" type="range" min="1" max="20" step="0.5" value="6" />
+    </div>
+
+    <div class="section">
+      <div class="section-title">Vistas de Cámara</div>
+      <div class="btns">
+        <button id="btn-iso">Isométrica</button>
+        <button id="btn-top">Superior (2D)</button>
+        <button id="btn-side">Perfil Stack</button>
+        <button id="btn-zoom">Zoom Celdas</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Capas SKY130A</div>
+      <div class="btns" style="margin-bottom:8px;">
+        <button id="btn-all">Todas</button>
+        <button id="btn-metals">Solo Metales</button>
+      </div>
+      <div id="layers-list"></div>
+    </div>
+  </div>
+
+  <div id="hint">Arrastrar izq: rotar · Rueda: zoom · Arrastrar der: mover</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const container = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0f17);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 4000);
+    camera.position.set(240, 210, 260);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.target.set(0, 8, 0);
+
+    // Iluminación estudio metálico
+    scene.add(new THREE.AmbientLight(0xdbe8ff, 0.75));
+    const dir1 = new THREE.DirectionalLight(0xffffff, 1.55);
+    dir1.position.set(220, 380, 180);
+    scene.add(dir1);
+
+    const dir2 = new THREE.DirectionalLight(0x7ab8ff, 0.85);
+    dir2.position.set(-240, 200, -220);
+    scene.add(dir2);
+
+    const dir3 = new THREE.DirectionalLight(0xffc999, 0.45);
+    dir3.position.set(0, -120, 180);
+    scene.add(dir3);
+
+    const layerOrder = [
+      ['met5', '#f2f2fa', 'Metal 5 (Power)'],
+      ['via4', '#ffebb0', 'Via 4'],
+      ['met4', '#fab82e', 'Metal 4'],
+      ['via3', '#bffaf5', 'Via 3'],
+      ['met3', '#2ed6d1', 'Metal 3'],
+      ['via2', '#ffcce0', 'Via 2'],
+      ['met2', '#f26bad', 'Metal 2'],
+      ['via1', '#bfe0ff', 'Via 1'],
+      ['met1', '#3894fa', 'Metal 1'],
+      ['li1',  '#ad6beb', 'Local Interconnect (li1)'],
+      ['poly', '#eb3d3d', 'Polysilicon (Gates)'],
+      ['diff', '#2ebf61', 'Diffusion (Active)'],
+      ['tap',  '#1a8c73', 'Substrate Tap'],
+      ['nwell','#386b59', 'N-Well'],
+      ['substrate', '#1a1f29', 'Sustrato Silicio'],
+    ];
+
+    const layerMeshes = {};
+    let chipGroup = null;
+
+    const loader = new GLTFLoader();
+    loader.load('./du8_top_3d.glb', (gltf) => {
+      chipGroup = gltf.scene;
+      chipGroup.scale.y = 6.0;
+
+      chipGroup.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.material.flatShading = true;
+          obj.material.needsUpdate = true;
+          layerMeshes[obj.name] = obj;
+        }
+      });
+
+      scene.add(chipGroup);
+      buildLayerUI();
+      document.getElementById('loading').style.display = 'none';
+    }, (xhr) => {
+      if (xhr.total) {
+        const pct = Math.round((xhr.loaded / xhr.total) * 100);
+        document.getElementById('loading').textContent = `Cargando DU8_top_3d.glb (${pct}%)…`;
+      }
+    }, (err) => {
+      document.getElementById('loading').textContent = 'Error cargando du8_top_3d.glb: ' + err;
+    });
+
+    function buildLayerUI() {
+      const list = document.getElementById('layers-list');
+      list.innerHTML = '';
+      for (const [key, hex, label] of layerOrder) {
+        if (!layerMeshes[key]) continue;
+        const wrap = document.createElement('label');
+        wrap.className = 'layer-item';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = true;
+        cb.dataset.layer = key;
+        cb.addEventListener('change', () => {
+          layerMeshes[key].visible = cb.checked;
+        });
+        const sw = document.createElement('span');
+        sw.className = 'swatch';
+        sw.style.background = hex;
+        const txt = document.createElement('span');
+        txt.textContent = label;
+        wrap.append(cb, sw, txt);
+        list.appendChild(wrap);
+      }
+    }
+
+    const zSlider = document.getElementById('z-slider');
+    const zVal = document.getElementById('z-val');
+    zSlider.addEventListener('input', () => {
+      const v = parseFloat(zSlider.value);
+      zVal.textContent = v.toFixed(1) + '×';
+      if (chipGroup) chipGroup.scale.y = v;
+    });
+
+    document.getElementById('btn-iso').onclick = () => {
+      camera.position.set(240, 210, 260);
+      controls.target.set(0, 8, 0);
+    };
+    document.getElementById('btn-top').onclick = () => {
+      camera.position.set(0, 440, 1);
+      controls.target.set(0, 0, 0);
+    };
+    document.getElementById('btn-side').onclick = () => {
+      camera.position.set(0, 35, 310);
+      controls.target.set(0, 15, 0);
+    };
+    document.getElementById('btn-zoom').onclick = () => {
+      camera.position.set(45, 38, 55);
+      controls.target.set(0, 8, 0);
+    };
+
+    document.getElementById('btn-all').onclick = () => {
+      document.querySelectorAll('#layers-list input[type="checkbox"]').forEach((cb) => {
+        cb.checked = true;
+        layerMeshes[cb.dataset.layer].visible = true;
+      });
+    };
+    document.getElementById('btn-metals').onclick = () => {
+      const keep = new Set(['substrate', 'met1', 'via1', 'met2', 'via2', 'met3', 'via3', 'met4', 'via4', 'met5']);
+      document.querySelectorAll('#layers-list input[type="checkbox"]').forEach((cb) => {
+        const on = keep.has(cb.dataset.layer);
+        cb.checked = on;
+        layerMeshes[cb.dataset.layer].visible = on;
+      });
+    };
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+# ============================================================================
+# Archivo      : physical_design/yosys_synth.ys
+# Proyecto     : DU8-SKY130 (Microcontrolador propio de 8 bits - SKY130A)
+# Descripción  : Script de síntesis lógica con Yosys mapeado a la biblioteca
+#                estándar sky130_fd_sc_hd (esquina típica tt_025C_1v80).
+# Uso          : source env.sh && yosys -s physical_design/yosys_synth.ys
+# ============================================================================
+
+read_liberty -lib /home/burguete/.volare/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
+
+read_verilog -I rtl rtl/alu.v
+read_verilog -I rtl rtl/register_bank.v
+read_verilog -I rtl rtl/program_counter.v
+read_verilog -I rtl rtl/instruction_decoder.v
+read_verilog -I rtl rtl/control_unit.v
+read_verilog -I rtl rtl/du8_cpu.v
+read_verilog -I rtl rtl/ram.v
+read_verilog -I rtl rtl/rom.v
+read_verilog -I rtl rtl/gpio.v
+read_verilog -I rtl rtl/timer.v
+read_verilog -I rtl rtl/pwm.v
+read_verilog -I rtl rtl/data_bus_decoder.v
+read_verilog -I rtl rtl/rst_sync.v
+read_verilog -I rtl rtl/du8_top.v
+
+hierarchy -check -top du8_top
+proc
+opt
+check -assert
+
+# Síntesis completa (aplana jerarquía para optimización global y mapeo SKY130)
+synth -top du8_top
+
+# Mapeo de flip-flops y lógica combinacional a sky130_fd_sc_hd (1 MHz = 1,000,000 ps)
+dfflibmap -liberty /home/burguete/.volare/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
+abc -D 1000000 -liberty /home/burguete/.volare/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
+opt_clean -purge
+
+# Verificación post-mapeo (0 errores, 0 lazos, 0 celdas sin driver)
+check -assert
+
+# Reporte de estadísticas con área real en um^2 según sky130_fd_sc_hd
+stat -liberty /home/burguete/.volare/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
+
+# Exportar netlist sintetizado
+write_verilog -noattr physical_design/reports/du8_top_synth.v

@@ -1,0 +1,30 @@
+{
+    "DESIGN_NAME": "du8_top",
+    "VERILOG_FILES": [
+        "dir::../../rtl/alu.v",
+        "dir::../../rtl/register_bank.v",
+        "dir::../../rtl/program_counter.v",
+        "dir::../../rtl/instruction_decoder.v",
+        "dir::../../rtl/control_unit.v",
+        "dir::../../rtl/du8_cpu.v",
+        "dir::../../rtl/ram.v",
+        "dir::../../rtl/rom.v",
+        "dir::../../rtl/gpio.v",
+        "dir::../../rtl/timer.v",
+        "dir::../../rtl/pwm.v",
+        "dir::../../rtl/data_bus_decoder.v",
+        "dir::../../rtl/rst_sync.v",
+        "dir::../../rtl/du8_top.v"
+    ],
+    "VERILOG_INCLUDE_DIRS": [
+        "dir::../../rtl"
+    ],
+    "CLOCK_PORT": "clk",
+    "CLOCK_NET": "clk",
+    "CLOCK_PERIOD": 1000.0,
+    "PNR_SDC_FILE": "dir::../constraints/du8_top.sdc",
+    "SIGNOFF_SDC_FILE": "dir::../constraints/du8_top.sdc",
+    "FP_SIZING": "relative",
+    "FP_CORE_UTIL": 45,
+    "PL_TARGET_DENSITY_PCT": 55
+}

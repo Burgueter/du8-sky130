@@ -1,0 +1,35 @@
+// Generado automáticamente por firmware/assembler/du8_asm.py
+// Fuente: firmware/programs/prog06_asic_demo.asm
+8'h00: rom_word = 16'h100F; // LDI R0, 0x0F
+8'h01: rom_word = 16'hB0F0; // ST  R0, GPIO_DIR
+8'h02: rom_word = 16'hA1F2; // LD  R1, GPIO_IN
+8'h03: rom_word = 16'h120F; // LDI R2, 0x0F
+8'h04: rom_word = 16'h5120; // AND R1, R2
+8'h05: rom_word = 16'hB100; // ST  R1, 0x00
+8'h06: rom_word = 16'h1010; // LDI R0, 0x10
+8'h07: rom_word = 16'hB0F7; // ST  R0, TMR_CMP_L
+8'h08: rom_word = 16'h1000; // LDI R0, 0x00
+8'h09: rom_word = 16'hB0F8; // ST  R0, TMR_CMP_H
+8'h0A: rom_word = 16'h1005; // LDI R0, 0x05
+8'h0B: rom_word = 16'hB0F3; // ST  R0, TMR_CTRL
+8'h0C: rom_word = 16'h1302; // LDI R3, 0x02
+8'h0D: rom_word = 16'hA4F4; // LD  R4, TMR_STATUS
+8'h0E: rom_word = 16'h5430; // AND R4, R3
+8'h0F: rom_word = 16'hD00D; // JZ  wait_cmp
+8'h10: rom_word = 16'hB3F4; // ST  R3, TMR_STATUS
+8'h11: rom_word = 16'hA5F5; // LD  R5, TMR_CNT_L
+8'h12: rom_word = 16'hA6F6; // LD  R6, TMR_CNT_H
+8'h13: rom_word = 16'hB501; // ST  R5, 0x01
+8'h14: rom_word = 16'hB602; // ST  R6, 0x02
+8'h15: rom_word = 16'h1013; // LDI R0, 19
+8'h16: rom_word = 16'hB0FA; // ST  R0, PWM_PERIOD
+8'h17: rom_word = 16'h100A; // LDI R0, 10
+8'h18: rom_word = 16'hB0FB; // ST  R0, PWM_DUTY
+8'h19: rom_word = 16'h1001; // LDI R0, 1
+8'h1A: rom_word = 16'hB0F9; // ST  R0, PWM_CTRL
+8'h1B: rom_word = 16'hA700; // LD  R7, 0x00
+8'h1C: rom_word = 16'h100A; // LDI R0, 0x0A
+8'h1D: rom_word = 16'h7700; // XOR R7, R0
+8'h1E: rom_word = 16'hB7F1; // ST  R7, GPIO_OUT
+8'h1F: rom_word = 16'h2870; // MOV ACC, R7
+8'h20: rom_word = 16'hF000; // HALT
